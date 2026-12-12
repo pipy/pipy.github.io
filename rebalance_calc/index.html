@@ -1,0 +1,625 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>株式リバランス・配当計算 | 空売りデータノート</title>
+  <meta name="description" content="税引後の買い戻し価格、目標配当利回りに対応する株価、NISAと課税口座の配当比較、配当再投資を計算できます。" />
+  <link rel="canonical" href="https://pipy.github.io/rebalance_calc/" />
+  <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml" />
+  <style>
+    :root {
+      /* Dark theme (default) */
+      --bg: #0f172a;       /* slate-900 */
+      --panel: #111827;    /* gray-900 */
+      --soft: #1f2937;     /* gray-800 */
+      --text: #e5e7eb;     /* gray-200 */
+      --muted: #94a3b8;    /* slate-400 */
+      --accent: #22d3ee;   /* cyan-400 */
+      --danger: #ef4444;   /* red-500 */
+      --ok: #10b981;       /* emerald-500 */
+      --border: rgba(255,255,255,.06);
+      --shadow: 0 15px 30px rgba(0,0,0,.3);
+    }
+    body.light {
+      /* Light theme overrides */
+      --bg: #f8fafc;       /* slate-50 */
+      --panel: #ffffff;    /* white */
+      --soft: #f1f5f9;     /* slate-100 */
+      --text: #0f172a;     /* slate-900 */
+      --muted: #475569;    /* slate-600 */
+      --accent: #0891b2;   /* cyan-700 */
+      --danger: #dc2626;   /* red-600 */
+      --ok: #059669;       /* emerald-600 */
+      --border: rgba(2,6,23,.08);
+      --shadow: 0 10px 24px rgba(2,6,23,.08);
+    }
+
+    html, body { height: 100%; }
+    body {
+      margin: 0; background: linear-gradient(180deg, #0b1220, var(--bg));
+      color: var(--text); font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, 'Hiragino Kaku Gothic ProN', Meiryo, 'Noto Sans JP', 'Helvetica Neue', Arial, 'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol', sans-serif;
+      transition: background .25s ease;
+    }
+    body.light { background: linear-gradient(180deg, #f4f7fb, var(--bg)); }
+
+    .wrap { max-width: 960px; margin: 0 auto; padding: 24px; }
+    header { display:flex; align-items:center; justify-content:space-between; gap:16px; margin-bottom: 18px; }
+    h1 { font-size: clamp(20px, 3vw, 28px); margin: 0; letter-spacing: .02em; }
+    .card { background: color-mix(in oklab, var(--panel) 92%, transparent); border: 1px solid var(--border); border-radius: 16px; box-shadow: var(--shadow); overflow:hidden; }
+    .card .head { padding: 18px 22px; border-bottom: 1px solid var(--border); display:flex; align-items:center; gap:8px; }
+    .card .body { padding: 18px 22px; }
+    .grid { display:grid; grid-template-columns: repeat(12, 1fr); gap: 16px; }
+    .col-12 { grid-column: span 12; }
+    .col-6 { grid-column: span 6; }
+    .col-4 { grid-column: span 4; }
+    .col-3 { grid-column: span 3; }
+    @media (max-width: 840px){ .col-6, .col-4, .col-3 { grid-column: span 12; } }
+
+    label { display:block; font-size: 12px; color: var(--muted); margin-bottom: 6px; letter-spacing:.04em; }
+    input[type="number"] {
+      width: 100%; box-sizing: border-box; background: var(--soft); color: var(--text);
+      border: 1px solid var(--border); border-radius: 12px; padding: 12px 14px; font-size: 16px;
+      outline: none; transition: border .15s ease, box-shadow .15s ease, background .25s ease;
+    }
+    input[type="number"]:focus { border-color: var(--accent); box-shadow: 0 0 0 4px color-mix(in oklab, var(--accent) 25%, transparent); }
+
+    .hint { font-size: 12px; color: var(--muted); margin-top: 6px; }
+    .row { display:flex; gap: 10px; align-items:center; flex-wrap: wrap; }
+    .btn {
+      appearance: none; border: 1px solid color-mix(in oklab, var(--accent) 40%, transparent); background: linear-gradient(180deg,color-mix(in oklab, var(--accent) 85%, #0ea5b3),color-mix(in oklab, var(--accent) 65%, #0891a2));
+      color: #07171c; font-weight: 700; padding: 10px 14px; border-radius: 12px; cursor:pointer;
+      transition: transform .06s ease, filter .2s ease, box-shadow .2s ease; box-shadow: 0 10px 18px rgba(8,145,162,.25);
+    }
+    .btn:hover { filter: brightness(1.05); }
+    .btn:active { transform: translateY(1px); }
+    .btn.secondary { background: transparent; color: var(--text); border-color: var(--border); box-shadow:none; }
+    .btn.toggle { background: transparent; color: var(--text); border-color: var(--border); }
+
+    .stat { background: color-mix(in oklab, var(--soft) 70%, transparent); border:1px solid var(--border); border-radius: 14px; padding: 14px; }
+    .stat .name { font-size: 12px; color: var(--muted); letter-spacing: .03em; }
+    .stat .value { font-size: clamp(18px, 2.5vw, 22px); font-weight: 800; margin-top: 6px; }
+    .stat .sub { font-size: 12px; color: var(--muted); margin-top: 6px; }
+    .danger { color: var(--danger); }
+    .ok { color: var(--ok); }
+    .mono { font-variant-numeric: tabular-nums; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace; }
+    footer { margin-top: 24px; color: var(--muted); font-size: 12px; }
+    .sep { height:1px; background: var(--border); margin: 16px 0; }
+    .div-card { margin-top: 16px; }
+    .div-card h3 { font-size: 15px; margin: 0 0 12px; }
+    .div-table-wrap { overflow-x: auto; }
+    .div-table { width: 100%; border-collapse: collapse; font-size: 14px; white-space: nowrap; }
+    .div-table th, .div-table td { text-align: right; padding: 12px 10px; border-bottom: 1px solid var(--border); }
+    .div-table th { color: var(--muted); font-size: 12px; font-weight: 600; background: var(--soft); }
+    .div-table th:first-child, .div-table td:first-child { text-align: left; }
+    .div-table tbody tr:last-child td { border-bottom: 0; }
+    .div-table tbody tr:nth-child(even) { background: color-mix(in oklab, var(--soft) 35%, transparent); }
+    .div-card .value { overflow-wrap: anywhere; }
+    .div-card .grid > div { min-width: 0; }
+    @media (max-width: 600px) { header { flex-wrap: wrap; } }
+    .site-back { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 18px; font-size: 13px; }
+    .site-back a { color: var(--accent); }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <nav class="site-back" aria-label="サイト内ナビゲーション"><a href="../index.html">← 空売りデータノート</a><a href="../tools/index.html">計算ツール一覧</a></nav>
+    <header>
+      <h1>税引後リバランス計算（株）</h1>
+      <div class="row">
+        <button class="btn toggle" id="themeToggle" aria-label="テーマ切替">🌙 ダーク</button>
+        <button class="btn" id="share">リンクをコピー</button>
+        <button class="btn secondary" id="reset">リセット</button>
+      </div>
+    </header>
+
+    <section class="card">
+      <div class="head">
+        <strong>入力</strong>
+      </div>
+      <div class="body">
+        <div class="grid">
+          <div class="col-4">
+            <label for="acq">取得単価（円/株）</label>
+            <input id="acq" type="number" inputmode="decimal" step="0.01" min="0" placeholder="例: 2306.7" />
+            <div class="hint">最初に買った時の1株あたりの価格</div>
+          </div>
+          <div class="col-4">
+            <label for="sell">売却単価（円/株）</label>
+            <input id="sell" type="number" inputmode="decimal" step="0.01" min="0" placeholder="例: 3000.3" />
+            <div class="hint">今回売った（または売る想定の）1株あたり価格</div>
+          </div>
+          <div class="col-4">
+            <label for="qty">株数</label>
+            <input id="qty" type="number" inputmode="numeric" step="1" min="1" placeholder="例: 100" />
+            <div class="hint">売却した（または保有していた）株数</div>
+          </div>
+          <div class="col-4">
+            <label for="tax">税率（%）</label>
+            <input id="tax" type="number" inputmode="decimal" step="0.001" min="0" max="100" value="20.315" />
+            <div class="hint">例：20 または 20.315（復興特別所得税込み）</div>
+          </div>
+          <div class="col-4">
+            <label for="feeSell">売却手数料（総額・円）</label>
+            <input id="feeSell" type="number" inputmode="decimal" step="1" min="0" placeholder="例: 330" />
+            <div class="hint">空欄可（未入力は0円として扱います）</div>
+          </div>
+          <div class="col-4">
+            <label for="feeBuy">再購入手数料（総額・円）</label>
+            <input id="feeBuy" type="number" inputmode="decimal" step="1" min="0" placeholder="例: 330" />
+            <div class="hint">空欄可（未入力は0円として扱います）</div>
+          </div>
+          <div class="col-4">
+            <label for="target">再購入価格（円/株）</label>
+            <input id="target" type="number" inputmode="decimal" step="0.01" min="0" placeholder="例: 2700" />
+            <div class="hint">この価格で同じ株数を買った場合の余り/不足を計算（再購入手数料を含めます）</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <div style="height: 16px"></div>
+
+    <section class="card">
+      <div class="head"><strong>結果</strong></div>
+      <div class="body">
+        <div class="grid">
+          <div class="col-3">
+            <div class="stat">
+              <div class="name">取得総額</div>
+              <div class="value mono" id="acqTotal">-</div>
+            </div>
+          </div>
+          <div class="col-3">
+            <div class="stat">
+              <div class="name">売却総額</div>
+              <div class="value mono" id="sellTotal">-</div>
+            </div>
+          </div>
+          <div class="col-3">
+            <div class="stat">
+              <div class="name">利益（課税対象）</div>
+              <div class="value mono" id="profit">-</div>
+              <div class="sub">損失時は 0 円として扱います</div>
+            </div>
+          </div>
+          <div class="col-3">
+            <div class="stat">
+              <div class="name">納税額</div>
+              <div class="value mono" id="taxAmt">-</div>
+            </div>
+          </div>
+
+          <div class="col-6">
+            <div class="stat">
+              <div class="name">税引後手取り（売却手数料控除後）</div>
+              <div class="value mono" id="net">-</div>
+              <div class="sub">＝ 売却総額 − 納税額 − 売却手数料</div>
+            </div>
+          </div>
+          <div class="col-6">
+            <div class="stat">
+              <div class="name">同じ株数を買い戻せる上限価格（円/株）</div>
+              <div class="value mono" id="breakEvenPx">-</div>
+              <div class="sub">この価格以下なら <span class="mono" id="qtyEcho">-</span> 株を買い戻せます</div>
+            </div>
+          </div>
+
+          <div class="col-12">
+            <div class="stat">
+              <div class="name">指定価格で <span class="mono" id="qtyEcho2">-</span> 株買った場合の余り（または不足）</div>
+              <div class="value mono" id="leftover">-</div>
+              <div class="sub" id="leftoverNote"></div>
+            </div>
+          </div>
+        </div>
+        <div class="sep"></div>
+        <div class="hint">
+          <strong>免責・注意事項</strong>
+          <ul>
+            <li>本ツールは概算・教育目的の参考値です。正確性や完全性を保証するものではありません。</li>
+            <li>税制・手数料・端数処理・損益通算・NISA/課税区分・源泉徴収有無・外国税額控除等により、実際の結果と異なる場合があります。</li>
+            <li>本ツールの利用により生じたいかなる損害に対しても、作成者は一切の責任を負いかねます。</li>
+            <li>投資の勧誘を目的とするものではありません。最終判断はご自身の責任でお願いします。</li>
+            <li>入力はURLに保存・共有されます。共有時は機微な数値の公開にご注意ください。</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <section class="card div-card" id="dividend">
+      <div class="head"><strong>配当利回り・受取配当金計算</strong></div>
+      <div class="body">
+        <div class="grid">
+          <div class="col-4">
+            <label for="divAnnual">年間配当（円/株）</label>
+            <input id="divAnnual" type="number" inputmode="decimal" min="0" max="1000000000" step="any" placeholder="例: 50" />
+            <div class="hint">中間配当と期末配当などの年間合計（税引前）</div>
+          </div>
+          <div class="col-4">
+            <label for="divPrice">株価（円/株・任意）</label>
+            <input id="divPrice" type="number" inputmode="decimal" min="0.01" max="1000000000" step="any" placeholder="例: 880" />
+            <div class="hint">現在株価や購入予定価格から利回りも計算</div>
+          </div>
+          <div class="col-4">
+            <label for="divQty">保有予定株数</label>
+            <input id="divQty" type="number" inputmode="numeric" min="1" max="1000000000" step="1" value="100" />
+            <div class="hint">100株あたりの結果は別途表示</div>
+          </div>
+          <div class="col-4">
+            <label for="divTax">配当の税率（%）</label>
+            <input id="divTax" type="number" inputmode="decimal" min="0" max="100" step="any" value="20.315" />
+            <div class="hint">課税口座の概算税率。再投資にも適用</div>
+          </div>
+          <div class="col-4"><div class="stat"><div class="name">入力株価での配当利回り（税引前）</div><div class="value mono" id="divYield">-</div><div class="sub" id="divNetYield"></div></div></div>
+          <div class="col-4"><div class="stat"><div class="name">100株あたりの年間配当（税引前）</div><div class="value mono ok" id="div100">-</div></div></div>
+        </div>
+        <p class="hint danger" id="divError" role="status"></p>
+        <div class="sep"></div>
+        <h3>目標利回りから株価を逆算</h3>
+        <div class="div-table-wrap">
+          <table class="div-table mono">
+            <thead><tr><th scope="col">目標利回り</th><th scope="col">目標株価（円/株）</th><th scope="col">100株の購入額目安</th></tr></thead>
+            <tbody id="divTargets"></tbody>
+          </table>
+        </div>
+        <div class="hint">税引前の年間配当 ÷ 目標利回り。目標以上の利回りとなるよう0.01円単位で切り下げた理論値（実際の呼値とは異なる場合があります）。</div>
+        <div class="sep"></div>
+        <h3>NISAと課税口座の年間受取額</h3>
+        <div class="grid">
+          <div class="col-4"><div class="stat"><div class="name">NISA（非課税）</div><div class="value mono ok" id="divNisa">-</div></div></div>
+          <div class="col-4"><div class="stat"><div class="name">課税口座（税引後）</div><div class="value mono" id="divTaxable">-</div></div></div>
+          <div class="col-4"><div class="stat"><div class="name">年間の受取額の差</div><div class="value mono" id="divDifference">-</div></div></div>
+        </div>
+        <div class="hint">入力した株数で比較します。国内上場株式のNISA配当は株式数比例配分方式を前提とします。実際の税額は支払ごとの端数処理等で異なります。</div>
+      </div>
+    </section>
+
+    <section class="card div-card" id="divSimulation">
+      <div class="head"><strong>配当再投資シミュレーション</strong></div>
+      <div class="body">
+        <div class="grid">
+          <div class="col-4">
+            <label for="simPrincipal">初期投資額（円）</label>
+            <input id="simPrincipal" type="number" inputmode="numeric" min="0" max="1000000000000" step="1" value="1000000" />
+          </div>
+          <div class="col-4">
+            <label for="simYield">年間配当利回り（税引前・%）</label>
+            <input id="simYield" type="number" inputmode="decimal" min="0" max="100" step="any" value="6" />
+          </div>
+          <div class="col-4">
+            <label for="simYears">運用年数（1〜50年）</label>
+            <input id="simYears" type="number" inputmode="numeric" min="1" max="50" step="1" value="10" />
+          </div>
+          <div class="col-12"><button class="btn secondary" id="simUseStock" type="button">入力した株価・配当・株数を使う</button><div class="hint">上の配当計算欄の株価×株数と利回りをシミュレーションに反映</div></div>
+        </div>
+        <p class="hint danger" id="simError" role="status"></p>
+        <div class="sep"></div>
+        <div class="grid">
+          <div class="col-4"><div class="stat"><div class="name">NISAの最終資産</div><div class="value mono ok" id="simNisa">-</div><div class="sub" id="simNisaGain"></div></div></div>
+          <div class="col-4"><div class="stat"><div class="name">課税口座の最終資産</div><div class="value mono" id="simTaxable">-</div><div class="sub" id="simTaxableGain"></div></div></div>
+          <div class="col-4"><div class="stat"><div class="name">最終資産の差</div><div class="value mono" id="simDifference">-</div><div class="sub" id="simDouble"></div></div></div>
+        </div>
+        <div class="sep"></div>
+        <h3>年ごとの資産推移</h3>
+        <div class="div-table-wrap">
+          <table class="div-table mono">
+            <thead><tr><th scope="col">年</th><th scope="col">NISA 年間配当</th><th scope="col">NISA 年末資産</th><th scope="col">課税口座 年間手取配当</th><th scope="col">課税口座 年末資産</th></tr></thead>
+            <tbody id="simRows"></tbody>
+          </table>
+        </div>
+        <div class="hint">株価・利回り・税率を一定とし、年末に手取配当の全額を再投資する複利モデルです。追加投資、売買手数料、株価変動、増減配、単元株・端数制約、NISAの年間投資枠・非課税保有限度額は考慮しません。NISA欄は全額を非課税で再投資できると仮定した理論値です。</div>
+      </div>
+    </section>
+
+    <footer>
+      <div>© 2025 pipy — MIT License / 静的1ファイル。GitHub Pages に <code>index.html</code> として置くだけで公開できます。</div>
+    </footer>
+  </div>
+
+  <script>
+    const yen = new Intl.NumberFormat('ja-JP', { style: 'currency', currency: 'JPY', maximumFractionDigits: 0 });
+    const yen2 = new Intl.NumberFormat('ja-JP', { style: 'currency', currency: 'JPY', maximumFractionDigits: 0 });
+    const num = (v) => { const n = Number(v); return Number.isFinite(n) ? n : 0; };
+
+    const els = {
+      acq: document.getElementById('acq'),
+      sell: document.getElementById('sell'),
+      qty: document.getElementById('qty'),
+      tax: document.getElementById('tax'),
+      feeSell: document.getElementById('feeSell'),
+      feeBuy: document.getElementById('feeBuy'),
+      target: document.getElementById('target'),
+      acqTotal: document.getElementById('acqTotal'),
+      sellTotal: document.getElementById('sellTotal'),
+      profit: document.getElementById('profit'),
+      taxAmt: document.getElementById('taxAmt'),
+      net: document.getElementById('net'),
+      breakEvenPx: document.getElementById('breakEvenPx'),
+      qtyEcho: document.getElementById('qtyEcho'),
+      qtyEcho2: document.getElementById('qtyEcho2'),
+      leftover: document.getElementById('leftover'),
+      leftoverNote: document.getElementById('leftoverNote'),
+      share: document.getElementById('share'),
+      reset: document.getElementById('reset'),
+      themeToggle: document.getElementById('themeToggle'),
+    };
+
+    const DEFAULT_TAX = '20.315';
+    const dividendDefaults = { divAnnual: '', divPrice: '', divQty: '100', divTax: DEFAULT_TAX, simPrincipal: '1000000', simYield: '6', simYears: '10' };
+    const divEl = id => document.getElementById(id);
+    const divInputs = Object.keys(dividendDefaults);
+    const dividendRates = [5, 5.5, 6, 6.5, 7];
+
+    // 入力が空欄・範囲外の場合は null。0 と未入力を区別する。
+    function dividendNumber(id) {
+      const input = divEl(id);
+      const value = input.valueAsNumber;
+      return input.value !== '' && input.validity.valid && Number.isFinite(value) ? value : null;
+    }
+
+    function divText(id, text) { divEl(id).textContent = text; }
+    const divPercent = value => value.toLocaleString('ja-JP', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + '%';
+    const divYen = value => yen.format(value);
+
+    function calcDividend() {
+      const annual = dividendNumber('divAnnual');
+      const price = dividendNumber('divPrice');
+      const qty = dividendNumber('divQty');
+      const tax = dividendNumber('divTax');
+      const validYield = annual !== null && price !== null;
+      divText('divYield', validYield ? divPercent(annual / price * 100) : '-');
+      divText('divNetYield', validYield && tax !== null ? '課税口座の手取利回り ' + divPercent(annual / price * (100 - tax)) : '');
+      divText('div100', annual === null ? '-' : divYen(annual * 100));
+      const gross = annual !== null && qty !== null ? annual * qty : null;
+      divText('divNisa', gross === null ? '-' : divYen(gross));
+      divText('divTaxable', gross === null || tax === null ? '-' : divYen(gross * (1 - tax / 100)));
+      divText('divDifference', gross === null || tax === null ? '-' : divYen(gross * tax / 100));
+      const invalid = ['divAnnual','divPrice','divQty','divTax'].some(id => !divEl(id).validity.valid) || qty === null || tax === null;
+      divText('divError', invalid ? '入力範囲を確認してください。株数と配当税率は必須です。' : '');
+      const priceFormat = new Intl.NumberFormat('ja-JP', { maximumFractionDigits: 2 });
+      divEl('divTargets').innerHTML = dividendRates.map(rate => {
+        // cents = 年間配当 × 10000 / 利回り（%）。浮動小数点の微小誤差を補正。
+        const cents = annual > 0 ? Math.floor(annual * 10000 / rate + 1e-8) : 0;
+        const target = cents > 0 ? priceFormat.format(cents / 100) + ' 円' : '-';
+        return '<tr><td>' + rate + '%</td><td>' + target + '</td><td>' + (cents > 0 ? divYen(cents) : '-') + '</td></tr>';
+      }).join('');
+    }
+
+    function calcSimulation() {
+      const principal = dividendNumber('simPrincipal');
+      const yieldPct = dividendNumber('simYield');
+      const years = dividendNumber('simYears');
+      const tax = dividendNumber('divTax');
+      const ids = ['simNisa','simTaxable','simDifference','simNisaGain','simTaxableGain','simDouble'];
+      if ([principal, yieldPct, years, tax].some(v => v === null)) {
+        ids.forEach((id, i) => divText(id, i < 3 ? '-' : ''));
+        divEl('simRows').replaceChildren();
+        divText('simError', '投資額・利回り・運用年数・配当税率の入力範囲を確認してください。');
+        return;
+      }
+      divText('simError', '');
+      let nisa = principal, taxable = principal;
+      const rate = yieldPct / 100, netRate = rate * (1 - tax / 100);
+      const rows = [];
+      for (let year = 1; year <= years; year++) {
+        const nisaDividend = nisa * rate, taxableDividend = taxable * netRate;
+        nisa += nisaDividend;
+        taxable += taxableDividend;
+        rows.push('<tr><td>' + year + '年</td>' + [nisaDividend, nisa, taxableDividend, taxable].map(v => '<td>' + divYen(v) + '</td>').join('') + '</tr>');
+      }
+      divEl('simRows').innerHTML = rows.join('');
+      divText('simNisa', divYen(nisa));
+      divText('simTaxable', divYen(taxable));
+      divText('simDifference', divYen(nisa - taxable));
+      divText('simNisaGain', '累計配当（再投資額） ' + divYen(nisa - principal));
+      divText('simTaxableGain', '累計手取配当（再投資額） ' + divYen(taxable - principal));
+      const doubleYears = r => r > 0 ? Math.ceil(Math.log(2) / Math.log1p(r) - 1e-10).toLocaleString('ja-JP') + '年' : '到達なし';
+      divText('simDouble', principal > 0 ? '元本2倍：NISA ' + doubleYears(rate) + ' / 課税 ' + doubleYears(netRate) : '');
+    }
+
+    function calcAllDividends() {
+      calcDividend();
+      calcSimulation();
+      calc(); // 既存のURL共有処理も更新
+    }
+
+    divInputs.forEach(id => {
+      divEl(id).addEventListener('input', calcAllDividends);
+      divEl(id).addEventListener('change', calcAllDividends);
+    });
+    divEl('simUseStock').addEventListener('click', () => {
+      const annual = dividendNumber('divAnnual'), price = dividendNumber('divPrice'), qty = dividendNumber('divQty');
+      if ([annual, price, qty].some(v => v === null)) {
+        divText('simError', '年間配当・株価・株数を入力してから反映してください。');
+        return;
+      }
+      const amount = Math.round(price * qty), rate = annual / price * 100;
+      if (amount > 1e12 || rate > 100) {
+        divText('simError', '投資額または利回りがシミュレーションの入力範囲を超えています。');
+        return;
+      }
+      divEl('simPrincipal').value = amount;
+      divEl('simYield').value = rate;
+      calcAllDividends();
+    });
+
+    function clearResults() {
+      ['acqTotal','sellTotal','profit','taxAmt','net','breakEvenPx','qtyEcho','qtyEcho2','leftover','leftoverNote']
+        .forEach(id => { els[id].textContent = ''; });
+      els.leftover.classList.remove('ok', 'danger');
+    }
+
+    function updateShareURL(values) {
+      const params = new URLSearchParams();
+      if (values.acq) params.set('acq', values.acq);
+      if (values.sell) params.set('sell', values.sell);
+      if (values.qty) params.set('qty', values.qty);
+      if (values.tax) params.set('tax', values.tax);
+      if (values.feeSell) params.set('feeSell', values.feeSell);
+      if (values.feeBuy) params.set('feeBuy', values.feeBuy);
+      if (values.target) params.set('target', values.target);
+      divInputs.forEach(id => {
+        const value = divEl(id).value;
+        if (value !== dividendDefaults[id]) params.set(id, value);
+      });
+      const url = new URL(location.href);
+      url.search = params.toString();
+      // file:// で履歴変更が制限されるブラウザでも計算は継続する。
+      try { history.replaceState(null, '', url.href); } catch (e) { console.warn('URL更新不可', e); }
+    }
+
+    function calc() {
+      const rawAcq = els.acq.value.trim();
+      const rawSell = els.sell.value.trim();
+      const rawQty = els.qty.value.trim();
+      const rawTax = els.tax.value.trim();
+      const rawFeeSell = els.feeSell.value.trim();
+      const rawFeeBuy = els.feeBuy.value.trim();
+      const rawTarget = els.target.value.trim();
+
+      const missingCore = !rawAcq || !rawSell || !rawQty || !rawTax;
+      if (missingCore) {
+        clearResults();
+        updateShareURL({ acq: rawAcq, sell: rawSell, qty: rawQty, tax: rawTax, feeSell: rawFeeSell, feeBuy: rawFeeBuy, target: rawTarget });
+        return;
+      }
+
+      const acq = num(rawAcq);
+      const sell = num(rawSell);
+      const qty = Math.max(0, Math.floor(num(rawQty)));
+      const taxPct = Math.max(0, num(rawTax));
+      const target = rawTarget ? num(rawTarget) : 0;
+      const feeSell = rawFeeSell ? Math.max(0, num(rawFeeSell)) : 0;
+      const feeBuy  = rawFeeBuy  ? Math.max(0, num(rawFeeBuy))  : 0;
+
+      // Totals
+      const acqTotal = acq * qty;
+      const sellTotal = sell * qty;
+
+      // Profit cannot be negative for tax here (no 還付計算)
+      const rawProfit = sellTotal - acqTotal;
+      const taxableProfit = Math.max(0, rawProfit);
+      const taxAmt = taxableProfit * (taxPct / 100);
+      const netBeforeFee = sellTotal - taxAmt;
+      const net = Math.max(0, netBeforeFee - feeSell); // 手数料差引後の手取り
+
+      // Per-share cap to rebuy same quantity
+      const breakEvenPx = qty > 0 ? net / qty : 0;
+
+      // Leftover (or shortage) at target price
+      const needed = target * qty + (rawTarget ? feeBuy : 0);
+      const leftover = net - needed; // may be negative
+
+      // Render
+      els.acqTotal.textContent = yen.format(acqTotal);
+      els.sellTotal.textContent = yen.format(sellTotal);
+      els.profit.textContent = `${yen.format(taxableProfit)}${rawProfit < 0 ? '（損失のため0円として扱い）' : ''}`;
+      els.taxAmt.textContent = yen.format(taxAmt);
+      els.net.textContent = yen.format(net);
+      els.breakEvenPx.textContent = qty > 0 && isFinite(breakEvenPx)
+        ? Math.max(0, Math.round(breakEvenPx * 100) / 100).toLocaleString('ja-JP', { minimumFractionDigits: 0, maximumFractionDigits: 2 })
+        : '';
+      els.qtyEcho.textContent = qty.toLocaleString('ja-JP');
+      els.qtyEcho2.textContent = qty.toLocaleString('ja-JP');
+
+      els.leftover.classList.remove('ok','danger');
+      if (rawTarget) {
+        const signClass = leftover >= 0 ? 'ok' : 'danger';
+        els.leftover.classList.add(signClass);
+        els.leftover.textContent = yen2.format(leftover);
+        els.leftoverNote.textContent = (leftover >= 0 ? '余り（＋）' : '不足（－）') + '（再購入手数料を含む計算）';
+      } else {
+        els.leftover.textContent = '';
+        els.leftoverNote.textContent = '';
+      }
+
+      // Update URL for share
+      updateShareURL({ acq: rawAcq, sell: rawSell, qty: rawQty, tax: rawTax, feeSell: rawFeeSell, feeBuy: rawFeeBuy, target: rawTarget });
+    }
+
+    // Theme
+    function applyTheme(t){
+      document.body.classList.toggle('light', t === 'light');
+      els.themeToggle.textContent = t === 'light' ? '🌞 ライト' : '🌙 ダーク';
+      try { localStorage.setItem('theme', t); } catch (e) { /* 保存不可でもテーマ切替は継続 */ }
+    }
+
+    function initTheme(){
+      let saved = null;
+      try { saved = localStorage.getItem('theme'); } catch (e) { /* 保存不可の場合は既定テーマ */ }
+      if (saved === 'light' || saved === 'dark') { applyTheme(saved); return; }
+      const prefersLight = window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches;
+      applyTheme(prefersLight ? 'light' : 'dark');
+    }
+
+    // Wire events
+    ['acq','sell','qty','tax','feeSell','feeBuy','target'].forEach(id => {
+      els[id].addEventListener('input', calc);
+      els[id].addEventListener('change', calc);
+    });
+
+    els.themeToggle.addEventListener('click', () => {
+      const next = document.body.classList.contains('light') ? 'dark' : 'light';
+      applyTheme(next);
+    });
+
+    // Load from URL or set defaults
+    (function initFromQuery(){
+      initTheme();
+      const q = new URLSearchParams(location.search);
+      divInputs.forEach(id => { if (q.has(id)) divEl(id).value = q.get(id); });
+      const hasAny = q.has('acq') || q.has('sell') || q.has('qty') || q.has('tax') || q.has('target') || q.has('feeSell') || q.has('feeBuy');
+      if (q.has('acq')) els.acq.value = q.get('acq');
+      if (q.has('sell')) els.sell.value = q.get('sell');
+      if (q.has('qty')) els.qty.value = q.get('qty');
+      els.tax.value = q.get('tax') ?? DEFAULT_TAX; // 税率だけは既定セット
+      if (q.has('feeSell')) els.feeSell.value = q.get('feeSell');
+      if (q.has('feeBuy')) els.feeBuy.value = q.get('feeBuy');
+      if (q.has('target')) els.target.value = q.get('target');
+
+      // 最初からリセット押した状態（税率のみ既定）
+      if (!hasAny) {
+        els.acq.value = '';
+        els.sell.value = '';
+        els.qty.value = '';
+        els.target.value = '';
+        els.feeSell.value = '';
+        els.feeBuy.value = '';
+        els.tax.value = DEFAULT_TAX;
+      }
+    })();
+
+    // Share button
+    els.share.addEventListener('click', async () => {
+      if (location.protocol === 'file:') {
+        alert('ローカルファイルのURLは他の端末と共有できません。Web公開版をご利用ください。');
+        return;
+      }
+      try {
+        await navigator.clipboard.writeText(location.href);
+        els.share.textContent = 'コピーしました！';
+        setTimeout(() => (els.share.textContent = 'リンクをコピー'), 1400);
+      } catch (e) {
+        alert('URLのコピーに失敗しました: ' + e);
+      }
+    });
+
+    // Reset button
+    els.reset.addEventListener('click', () => {
+      els.acq.value = '';
+      els.sell.value = '';
+      els.qty.value = '';
+      els.tax.value = DEFAULT_TAX;
+      els.feeSell.value = '';
+      els.feeBuy.value = '';
+      els.target.value = '';
+      divInputs.forEach(id => { divEl(id).value = dividendDefaults[id]; });
+      calcAllDividends();
+    });
+
+    // First render
+    calcAllDividends();
+  </script>
+</body>
+</html>
