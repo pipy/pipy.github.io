@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-  <url><loc>https://pipy.github.io/</loc></url>
+  <url><loc>https://pipy.github.io/</loc><lastmod>2026-12-12</lastmod></url>
   <url><loc>https://pipy.github.io/rebalance_calc/</loc></url>
   <url><loc>https://pipy.github.io/tools/dividend.html</loc></url>
   <url><loc>https://pipy.github.io/tools/reinvest.html</loc></url>
@@ -13,7 +13,7 @@
   <url><loc>https://pipy.github.io/tools/contribution.html</loc></url>
   <url><loc>https://pipy.github.io/tools/valuation.html</loc></url>
   <url><loc>https://pipy.github.io/about.html</loc></url>
-  <url><loc>https://pipy.github.io/privacy.html</loc></url>
+  <url><loc>https://pipy.github.io/privacy.html</loc><lastmod>2026-12-12</lastmod></url>
   <url><loc>https://pipy.github.io/disclaimer.html</loc></url>
   <url><loc>https://pipy.github.io/contact.html</loc></url>
 </urlset>
