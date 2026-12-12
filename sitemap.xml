@@ -1,23 +1,19 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url><loc>https://pipy.github.io/</loc></url>
-  <url><loc>https://pipy.github.io/guides/index.html</loc></url>
-  <url><loc>https://pipy.github.io/guides/read-short-data.html</loc></url>
-  <url><loc>https://pipy.github.io/guides/disclosure-rules.html</loc></url>
-  <url><loc>https://pipy.github.io/guides/margin-balance.html</loc></url>
-  <url><loc>https://pipy.github.io/guides/short-selling-costs.html</loc></url>
-  <url><loc>https://pipy.github.io/guides/volume-and-liquidity.html</loc></url>
-  <url><loc>https://pipy.github.io/guides/earnings-checklist.html</loc></url>
-  <url><loc>https://pipy.github.io/guides/percentage-points.html</loc></url>
-  <url><loc>https://pipy.github.io/guides/research-workflow.html</loc></url>
+  <url><loc>https://pipy.github.io/rebalance_calc/</loc></url>
+  <url><loc>https://pipy.github.io/tools/dividend.html</loc></url>
+  <url><loc>https://pipy.github.io/tools/reinvest.html</loc></url>
+  <url><loc>https://pipy.github.io/tools/benefit.html</loc></url>
+  <url><loc>https://pipy.github.io/tools/cut.html</loc></url>
+  <url><loc>https://pipy.github.io/tools/portfolio.html</loc></url>
+  <url><loc>https://pipy.github.io/tools/average.html</loc></url>
+  <url><loc>https://pipy.github.io/tools/trade.html</loc></url>
+  <url><loc>https://pipy.github.io/tools/fire.html</loc></url>
+  <url><loc>https://pipy.github.io/tools/contribution.html</loc></url>
+  <url><loc>https://pipy.github.io/tools/valuation.html</loc></url>
   <url><loc>https://pipy.github.io/about.html</loc></url>
-  <url><loc>https://pipy.github.io/contact.html</loc></url>
   <url><loc>https://pipy.github.io/privacy.html</loc></url>
   <url><loc>https://pipy.github.io/disclaimer.html</loc></url>
-  <url><loc>https://pipy.github.io/methodology.html</loc></url>
-  <url><loc>https://pipy.github.io/glossary.html</loc></url>
-  <url><loc>https://pipy.github.io/tools/short-profit.html</loc></url>
-  <url><loc>https://pipy.github.io/tools/change-rate.html</loc></url>
-  <url><loc>https://pipy.github.io/tools/index.html</loc></url>
-  <url><loc>https://pipy.github.io/rebalance_calc/</loc></url>
+  <url><loc>https://pipy.github.io/contact.html</loc></url>
 </urlset>
